@@ -1,0 +1,19 @@
+# Replace these placeholders with your actual GitHub teams or users.
+
+* @granlund/platform-team
+.claude/ @granlund/ai-team
+.github/ @granlund/platform-team
+
+# ---------------------------------------------------------------------------
+# Deployment / cloud acknowledgments
+# ---------------------------------------------------------------------------
+# The planner records a one-time consent here before any cloud or git
+# deployment plan proceeds. By signing, the named owner acknowledges that:
+#   - they know what they are doing with the deployment,
+#   - they accept responsibility for any security lapses or missing settings,
+#   - they accept that misconfiguration may incur unnecessary Azure/Databricks
+#     costs (e.g. an always-on App Service or GPU compute left running, a
+#     public storage account, or an over-provisioned database).
+#
+# Format: - @owner — acknowledged deployment consent on YYYY-MM-DD ({scope})
+# Acknowledgments:
