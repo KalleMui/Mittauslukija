@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mittauslukija</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1D4B3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mittauslukija">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.js"></script>
+<style>
+  :root{
+    --paper:#F5F4EF;
+    --panel:#FFFFFF;
+    --ink:#1C2126;
+    --ink-soft:#5B6169;
+    --line:#DEDBD1;
+    --accent:#2F6F5E;
+    --accent-soft:#DDEAE5;
+    --accent-strong:#1D4B3E;
+    --warn:#B14A34;
+    --warn-soft:#F4E1DA;
+    --wait:#8A6A2E;
+    --wait-soft:#F1E7D1;
+    --mono:'IBM Plex Mono', monospace;
+    --display:'Space Grotesk', sans-serif;
+    --body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:var(--body);
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .wrap{
+    max-width:1100px;
+    margin:0 auto;
+    padding:32px 24px 80px;
+  }
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    margin-bottom:24px;
+    flex-wrap:wrap;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px;
+  }
+  h1{
+    font-family:var(--display);
+    font-size:28px;
+    font-weight:700;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--ink-soft);
+    font-size:14px;
+    margin:0;
+    max-width:520px;
+  }
+  .actions{
+    display:flex;
+    gap:10px;
+    align-items:center;
+  }
+  button{
+    font-family:var(--body);
+    font-weight:600;
+    font-size:13.5px;
+    border-radius:7px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--ink);
+    padding:10px 16px;
+    cursor:pointer;
+    transition:transform .08s ease, border-color .15s ease;
+  }
+  button:hover{border-color:var(--ink-soft);}
+  button:active{transform:scale(0.97);}
+  button.primary{
+    background:var(--accent-strong);
+    border-color:var(--accent-strong);
+    color:#F5F4EF;
+  }
+  button.primary:hover{background:var(--accent);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  button.ghost{background:transparent;}
+  button.small{
+    padding:5px 10px;
+    font-size:12px;
+    border-radius:6px;
+  }
+
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:12px;
+    background:var(--panel);
+    padding:34px 20px;
+    text-align:center;
+    margin-bottom:22px;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone.drag{
+    border-color:var(--accent);
+    background:var(--accent-soft);
+  }
+  .dropzone p{
+    margin:0 0 12px;
+    color:var(--ink-soft);
+    font-size:14px;
+  }
+  .dropzone strong{color:var(--ink);}
+  #fileInput{display:none;}
+
+  .statusbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+  }
+  .progress-text{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--ink-soft);
+  }
+  .progress-track{
+    flex:1;
+    height:6px;
+    background:var(--line);
+    border-radius:4px;
+    overflow:hidden;
+    min-width:120px;
+  }
+  .progress-fill{
+    height:100%;
+    background:var(--accent);
+    width:0%;
+    transition:width .25s ease;
+  }
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    background:var(--panel);
+    border-radius:10px;
+    overflow:hidden;
+    border:1px solid var(--line);
+  }
+  thead th{
+    text-align:left;
+    font-size:11.5px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--ink-soft);
+    font-weight:600;
+    padding:12px 14px;
+    border-bottom:1px solid var(--line);
+    background:#FAFAF7;
+  }
+  tbody td{
+    padding:10px 14px;
+    border-bottom:1px solid var(--line);
+    font-size:14px;
+    vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  .thumb{
+    width:52px;
+    height:52px;
+    object-fit:cover;
+    border-radius:6px;
+    border:1px solid var(--line);
+    display:block;
+  }
+  .fname{
+    color:var(--ink-soft);
+    font-size:12.5px;
+    max-width:180px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .readout{
+    font-family:var(--mono);
+    font-weight:600;
+    font-size:15px;
+    background:var(--ink);
+    color:#8FE3C7;
+    border:none;
+    border-radius:6px;
+    padding:7px 10px;
+    width:100px;
+    letter-spacing:.02em;
+  }
+  .readout::placeholder{color:#5B6169;}
+  .readout:focus{outline:2px solid var(--accent);}
+  .unit-input{
+    font-family:var(--mono);
+    font-size:13px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:7px 8px;
+    width:72px;
+    color:var(--ink);
+  }
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    font-weight:600;
+    padding:4px 9px;
+    border-radius:20px;
+  }
+  .badge.wait{background:var(--wait-soft);color:var(--wait);}
+  .badge.ok{background:var(--accent-soft);color:var(--accent-strong);}
+  .badge.err{background:var(--warn-soft);color:var(--warn);}
+  .badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .row-actions{display:flex;gap:6px;}
+  .weather-panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:16px 18px;
+    margin-bottom:22px;
+    display:flex;
+    align-items:flex-end;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .weather-panel .field{
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+  }
+  .weather-panel label{
+    font-size:11.5px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--ink-soft);
+    font-weight:600;
+  }
+  .weather-panel input[type=text]{
+    font-family:var(--body);
+    font-size:14px;
+    padding:8px 10px;
+    border:1px solid var(--line);
+    border-radius:7px;
+    width:200px;
+  }
+  .weather-panel .hint{
+    font-size:12px;
+    color:var(--ink-soft);
+    max-width:340px;
+    line-height:1.4;
+  }
+  .weather-cell{
+    font-family:var(--mono);
+    font-size:12.5px;
+    line-height:1.6;
+    color:var(--ink);
+  }
+  .weather-cell .wrow{white-space:nowrap;}
+  .weather-cell .wlabel{color:var(--ink-soft);margin-right:4px;}
+  .weather-muted{color:var(--ink-soft);font-size:12.5px;font-family:var(--body);}
+  .time-cell{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-soft);
+    white-space:nowrap;
+  }
+  .empty-state{
+    text-align:center;
+    padding:40px 20px;
+    color:var(--ink-soft);
+    font-size:14px;
+  }
+  footer.note{
+    margin-top:18px;
+    font-size:12.5px;
+    color:var(--ink-soft);
+  }
+  @media (max-width:640px){
+    .fname{max-width:90px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Mittauslukija</h1>
+      <p class="sub">Lataa valokuvat mittareista tai näytöistä. Tekoäly tunnistaa lukemat, ja voit tarkistaa ne ennen vientiä Exceliin.</p>
+    </div>
+    <div class="actions">
+      <button class="ghost" id="clearBtn">Tyhjennä kaikki</button>
+      <button class="primary" id="exportBtn" disabled>Vie Exceliin</button>
+    </div>
+  </header>
+
+  <div class="weather-panel">
+    <div class="field">
+      <label for="placeInput">Paikkakunta / sääasema</label>
+      <input type="text" id="placeInput" placeholder="esim. Helsinki" value="Helsinki">
+    </div>
+    <button id="fetchWeatherBtn" class="ghost">Hae säätiedot kaikille</button>
+    <p class="hint">Säätiedot haetaan Ilmatieteenlaitoksen avoimesta datasta kuvan kuvausajankohdan (EXIF) perusteella, lähimmältä havaintoasemalta. Jos kuvassa on GPS-sijainti, sitä käytetään paikkakunnan sijaan. Kuvausaika oletetaan Suomen ajaksi.</p>
+  </div>
+
+  <div class="dropzone" id="dropzone">
+    <p><strong>Pudota kuvat tähän</strong> tai valitse tiedostot koneelta. Voit valita kymmeniä tai satoja kuvia kerralla.</p>
+    <button id="pickBtn">Valitse kuvat</button>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+  </div>
+
+  <div class="statusbar" id="statusbar" style="display:none;">
+    <span class="progress-text" id="progressText">0 / 0 käsitelty</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <table id="resultsTable" style="display:none;">
+    <thead>
+      <tr>
+        <th>Kuva</th>
+        <th>Tiedosto</th>
+        <th>Lukema</th>
+        <th>Yksikkö</th>
+        <th>Kuvausaika</th>
+        <th>Sää</th>
+        <th>Tila</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="resultsBody"></tbody>
+  </table>
+
+  <div class="empty-state" id="emptyState">Ei kuvia vielä ladattuna.</div>
+
+  <footer class="note">
+    Tarkista aina tunnistetut lukemat itse ennen vientiä — tekoäly voi lukea näytön väärin, erityisesti epäselvissä tai heijastavissa kuvissa.<br>
+    Säätiedoista: Ilmatieteenlaitoksen avoimessa datassa ei ole suoraa "aurinkoisuus"-mittaria, joten sää arvioidaan pilvisyyshavainnon perusteella. Kuvausaika luetaan kuvan EXIF-tiedoista ja oletetaan Suomen ajaksi — jos kuva on otettu puhelimella, jonka kello on väärässä, tulos voi olla virheellinen. Jos säätietojen hakeminen ei toimi selaimessasi, kyseessä on todennäköisesti selaimen suojausasetus (CORS), joka estää suoran yhteyden Ilmatieteenlaitoksen rajapintaan.
+  </footer>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const pickBtn = document.getElementById('pickBtn');
+const resultsBody = document.getElementById('resultsBody');
+const resultsTable = document.getElementById('resultsTable');
+const emptyState = document.getElementById('emptyState');
+const statusbar = document.getElementById('statusbar');
+const progressText = document.getElementById('progressText');
+const progressFill = document.getElementById('progressFill');
+const exportBtn = document.getElementById('exportBtn');
+const clearBtn = document.getElementById('clearBtn');
+const placeInput = document.getElementById('placeInput');
+const fetchWeatherBtn = document.getElementById('fetchWeatherBtn');
+
+let items = [];
+let idCounter = 0;
+const CONCURRENCY = 3;
+let activeWorkers = 0;
+let queueIndex = 0;
+
+pickBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+['dragover','dragenter'].forEach(evt =>
+  dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('drag'); })
+);
+['dragleave','drop'].forEach(evt =>
+  dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('drag'); })
+);
+dropzone.addEventListener('drop', e => {
+  if (e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+clearBtn.addEventListener('click', () => {
+  items = [];
+  queueIndex = 0;
+  render();
+});
+
+exportBtn.addEventListener('click', exportToExcel);
+
+function handleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  files.forEach(file => {
+    const item = {
+      id: ++idCounter,
+      file,
+      thumb: null,
+      value: '',
+      unit: '',
+      status: 'odottaa', // odottaa | kasittelyssa | valmis | virhe
+      error: null,
+      captureDate: null,   // Date-olio, kuvausaika (oletetaan Suomen aikaa)
+      gps: null,           // { lat, lon } jos EXIF sisältää GPS-tiedot
+      weather: null,       // { temp, rh, precip, cloud }
+      weatherStatus: 'ei_haettu' // ei_haettu | hakee | valmis | virhe
+    };
+    items.push(item);
+    readExif(item);
+  });
+  render();
+  refillQueue();
+}
+
+function readExif(item) {
+  try {
+    EXIF.getData(item.file, function () {
+      const dateStr = EXIF.getTag(this, 'DateTimeOriginal') || EXIF.getTag(this, 'DateTime');
+      if (dateStr) {
+        // EXIF-muoto "YYYY:MM:DD HH:MM:SS" -> oletetaan Suomen paikallinen aika
+        const m = String(dateStr).match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        if (m) {
+          const [, y, mo, d, h, mi, s] = m;
+          item.captureDate = { y: +y, mo: +mo, d: +d, h: +h, mi: +mi, s: +s };
+        }
+      }
+      const lat = EXIF.getTag(this, 'GPSLatitude');
+      const lon = EXIF.getTag(this, 'GPSLongitude');
+      const latRef = EXIF.getTag(this, 'GPSLatitudeRef');
+      const lonRef = EXIF.getTag(this, 'GPSLongitudeRef');
+      if (lat && lon) {
+        const toDecimal = (arr, ref) => {
+          const dec = arr[0] + arr[1] / 60 + arr[2] / 3600;
+          return (ref === 'S' || ref === 'W') ? -dec : dec;
+        };
+        item.gps = { lat: toDecimal(lat, latRef), lon: toDecimal(lon, lonRef) };
+      }
+      render();
+    });
+  } catch (e) {
+    // EXIF-lukeminen epäonnistui hiljaisesti - kuvausaika jää tyhjäksi
+  }
+}
+
+function refillQueue() {
+  const pending = items.filter(it => it.status === 'odottaa' && !it._queued);
+  pending.forEach(it => { it._queued = true; });
+  processQueue();
+}
+
+function processQueue() {
+  while (activeWorkers < CONCURRENCY) {
+    const next = items.find(it => it.status === 'odottaa' && it._queued && !it._started);
+    if (!next) break;
+    next._started = true;
+    activeWorkers++;
+    runItem(next).finally(() => {
+      activeWorkers--;
+      processQueue();
+    });
+  }
+}
+
+async function runItem(item) {
+  item.status = 'kasittelyssa';
+  render();
+  try {
+    const { base64, mediaType, thumb } = await resizeAndEncode(item.file);
+    item.thumb = thumb;
+    render();
+
+    const result = await readMeter(base64, mediaType);
+    item.value = (result.value === null || result.value === undefined) ? '' : String(result.value);
+    item.unit = result.unit || '';
+    item.status = (result.value === null || result.value === undefined) ? 'virhe' : 'valmis';
+    item.error = (result.value === null || result.value === undefined) ? 'Lukemaa ei tunnistettu' : null;
+  } catch (err) {
+    console.error(err);
+    item.status = 'virhe';
+    item.error = 'Käsittely epäonnistui';
+  }
+  render();
+}
+
+function resizeAndEncode(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1024;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) { height = Math.round(height * maxDim / width); width = maxDim; }
+          else { width = Math.round(width * maxDim / height); height = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        const base64 = dataUrl.split(',')[1];
+
+        const thumbCanvas = document.createElement('canvas');
+        const tSize = 100;
+        let tw = width, th = height;
+        if (tw > th) { th = Math.round(th * tSize / tw); tw = tSize; } else { tw = Math.round(tw * tSize / th); th = tSize; }
+        thumbCanvas.width = tw; thumbCanvas.height = th;
+        thumbCanvas.getContext('2d').drawImage(img, 0, 0, tw, th);
+
+        resolve({ base64, mediaType: 'image/jpeg', thumb: thumbCanvas.toDataURL('image/jpeg', 0.8) });
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function readMeter(base64, mediaType) {
+  const systemPrompt = 'Olet mittalaitteiden ja digitaalisten näyttöjen lukija. Tarkastele kuvaa ja etsi siinä näkyvä digitaalinen lukema (esim. mittarin, vaa\'an tai muun näytön numeroarvo). Vastaa VAIN JSON-oliolla, ei mitään muuta tekstiä, ei koodilohkomerkintöjä. Muoto: {"value": <numero tai null jos ei löydy>, "unit": "<yksikkö merkkijonona, tyhjä jos ei näy>", "confidence": "korkea" | "keskitaso" | "matala"}';
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
+            { type: 'text', text: 'Lue tämän kuvan digitaalinen lukema ja vastaa pyydetyllä JSON-muodolla.' }
+          ]
+        }
+      ]
+    })
+  });
+
+  const data = await response.json();
+  const textBlock = (data.content || []).find(b => b.type === 'text');
+  const raw = textBlock ? textBlock.text : '{}';
+  const cleaned = raw.replace(/```json|```/g, '').trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    parsed = { value: null, unit: '' };
+  }
+  return parsed;
+}
+
+// Karkea arvio Suomen kesä-/talviajasta (viimeinen sunnuntai maaliskuussa - viimeinen sunnuntai lokakuussa = UTC+3, muulloin UTC+2)
+function finlandUtcOffsetHours(y, mo, d) {
+  const lastSunday = (year, month) => {
+    const date = new Date(Date.UTC(year, month, 0)); // kuukauden viimeinen päivä UTC:na
+    const day = date.getUTCDay();
+    date.setUTCDate(date.getUTCDate() - day);
+    return date;
+  };
+  const dstStart = lastSunday(y, 3); // maaliskuun viimeinen sunnuntai
+  const dstEnd = lastSunday(y, 10);  // lokakuun viimeinen sunnuntai
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  return (check >= dstStart && check < dstEnd) ? 3 : 2;
+}
+
+function captureDateToUtcISO(captureDate) {
+  const offset = finlandUtcOffsetHours(captureDate.y, captureDate.mo, captureDate.d);
+  const utcMs = Date.UTC(captureDate.y, captureDate.mo - 1, captureDate.d, captureDate.h - offset, captureDate.mi, captureDate.s);
+  return new Date(utcMs);
+}
+
+async function fetchWeatherForItem(item) {
+  if (!item.captureDate) {
+    item.weatherStatus = 'virhe';
+    item.weatherError = 'Ei kuvausaikaa (EXIF puuttuu)';
+    render();
+    return;
+  }
+  item.weatherStatus = 'hakee';
+  render();
+  try {
+    const target = captureDateToUtcISO(item.captureDate);
+    const start = new Date(target.getTime() - 35 * 60000);
+    const end = new Date(target.getTime() + 35 * 60000);
+    const toIso = d => d.toISOString().split('.')[0] + 'Z';
+
+    const params = new URLSearchParams({
+      service: 'WFS',
+      version: '2.0.0',
+      request: 'getFeature',
+      storedquery_id: 'fmi::observations::weather::simple',
+      starttime: toIso(start),
+      endtime: toIso(end),
+      parameters: 't2m,rh,r_1h,n_man'
+    });
+    if (item.gps) {
+      params.set('latlon', `${item.gps.lat},${item.gps.lon}`);
+    } else {
+      params.set('place', placeInput.value || 'Helsinki');
+    }
+
+    const url = `https://opendata.fmi.fi/wfs?${params.toString()}`;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('FMI-rajapinnan pyyntö epäonnistui');
+    const xmlText = await resp.text();
+    const parsed = parseFmiSimpleXml(xmlText, target);
+
+    item.weather = parsed;
+    item.weatherStatus = parsed ? 'valmis' : 'virhe';
+    item.weatherError = parsed ? null : 'Säätietoa ei löytynyt lähialueelta';
+  } catch (err) {
+    console.error(err);
+    item.weatherStatus = 'virhe';
+    item.weatherError = 'Säähakua ei voitu suorittaa (verkko/CORS)';
+  }
+  render();
+}
+
+// Jäsentää FMI:n "simple" WFS-vastauksen (BsWfs:BsWfsElement-solmut) ja poimii
+// kutakin parametria lähimpänä kohdeaikaa olevan havainnon.
+function parseFmiSimpleXml(xmlText, targetDate) {
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  const elements = doc.getElementsByTagName('BsWfs:BsWfsElement').length
+    ? doc.getElementsByTagName('BsWfs:BsWfsElement')
+    : doc.getElementsByTagName('BsWfsElement');
+  if (!elements.length) return null;
+
+  const byParam = {};
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i];
+    const getText = tag => {
+      const found = el.getElementsByTagName(tag).length ? el.getElementsByTagName(tag) : el.getElementsByTagName(tag.split(':')[1] || tag);
+      return found.length ? found[0].textContent.trim() : null;
+    };
+    const name = getText('BsWfs:ParameterName') || getText('ParameterName');
+    const valueStr = getText('BsWfs:ParameterValue') || getText('ParameterValue');
+    const timeStr = getText('BsWfs:Time') || getText('Time');
+    if (!name || valueStr === null || timeStr === null) continue;
+    const value = parseFloat(valueStr);
+    const time = new Date(timeStr);
+    if (isNaN(value) || isNaN(time.getTime())) continue;
+    const diff = Math.abs(time.getTime() - targetDate.getTime());
+    if (!byParam[name] || diff < byParam[name].diff) {
+      byParam[name] = { value, diff };
+    }
+  }
+
+  if (Object.keys(byParam).length === 0) return null;
+
+  const cloudDescription = eighths => {
+    if (eighths === undefined || eighths === null || isNaN(eighths)) return null;
+    if (eighths >= 9) return 'Ei havaintoa';
+    if (eighths <= 1) return 'Selkeä / aurinkoinen';
+    if (eighths <= 4) return 'Enimmäkseen selkeä';
+    if (eighths <= 6) return 'Puolipilvinen';
+    return 'Pilvinen';
+  };
+
+  return {
+    temp: byParam.t2m ? byParam.t2m.value : null,
+    rh: byParam.rh ? byParam.rh.value : null,
+    precip: byParam.r_1h ? byParam.r_1h.value : null,
+    cloudRaw: byParam.n_man ? byParam.n_man.value : null,
+    cloudDesc: byParam.n_man ? cloudDescription(byParam.n_man.value) : null
+  };
+}
+
+async function fetchWeatherForAll() {
+  fetchWeatherBtn.disabled = true;
+  fetchWeatherBtn.textContent = 'Haetaan säätietoja…';
+  const targets = items.filter(it => it.weatherStatus !== 'valmis');
+  for (const item of targets) {
+    await fetchWeatherForItem(item);
+    await new Promise(r => setTimeout(r, 150)); // kohtuullinen tauko pyyntöjen välillä
+  }
+  fetchWeatherBtn.disabled = false;
+  fetchWeatherBtn.textContent = 'Hae säätiedot kaikille';
+}
+
+fetchWeatherBtn.addEventListener('click', fetchWeatherForAll);
+
+function render() {
+  if (items.length === 0) {
+    resultsTable.style.display = 'none';
+    statusbar.style.display = 'none';
+    emptyState.style.display = 'block';
+    exportBtn.disabled = true;
+    return;
+  }
+  emptyState.style.display = 'none';
+  resultsTable.style.display = 'table';
+  statusbar.style.display = 'flex';
+
+  const done = items.filter(it => it.status === 'valmis' || it.status === 'virhe').length;
+  progressText.textContent = `${done} / ${items.length} käsitelty`;
+  progressFill.style.width = items.length ? `${(done / items.length) * 100}%` : '0%';
+
+  exportBtn.disabled = !items.some(it => it.status === 'valmis');
+
+  resultsBody.innerHTML = '';
+  items.forEach(item => {
+    const tr = document.createElement('tr');
+
+    const tdThumb = document.createElement('td');
+    if (item.thumb) {
+      const img = document.createElement('img');
+      img.src = item.thumb;
+      img.className = 'thumb';
+      tdThumb.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.className = 'thumb';
+      ph.style.background = '#EFEDE6';
+      tdThumb.appendChild(ph);
+    }
+
+    const tdName = document.createElement('td');
+    const nameSpan = document.createElement('div');
+    nameSpan.className = 'fname';
+    nameSpan.textContent = item.file.name;
+    nameSpan.title = item.file.name;
+    tdName.appendChild(nameSpan);
+
+    const tdValue = document.createElement('td');
+    const valueInput = document.createElement('input');
+    valueInput.className = 'readout';
+    valueInput.value = item.value;
+    valueInput.placeholder = '—';
+    valueInput.addEventListener('input', e => { item.value = e.target.value; });
+    tdValue.appendChild(valueInput);
+
+    const tdUnit = document.createElement('td');
+    const unitInput = document.createElement('input');
+    unitInput.className = 'unit-input';
+    unitInput.value = item.unit;
+    unitInput.placeholder = 'yks.';
+    unitInput.addEventListener('input', e => { item.unit = e.target.value; });
+    tdUnit.appendChild(unitInput);
+
+    const tdTime = document.createElement('td');
+    const timeDiv = document.createElement('div');
+    timeDiv.className = 'time-cell';
+    if (item.captureDate) {
+      const c = item.captureDate;
+      const pad = n => String(n).padStart(2, '0');
+      timeDiv.textContent = `${pad(c.d)}.${pad(c.mo)}.${c.y} ${pad(c.h)}:${pad(c.mi)}`;
+    } else {
+      timeDiv.textContent = '—';
+      timeDiv.classList.add('weather-muted');
+    }
+    tdTime.appendChild(timeDiv);
+
+    const tdWeather = document.createElement('td');
+    if (item.weatherStatus === 'valmis' && item.weather) {
+      const w = item.weather;
+      const cell = document.createElement('div');
+      cell.className = 'weather-cell';
+      const lines = [];
+      if (w.temp !== null) lines.push(`<div class="wrow"><span class="wlabel">Lämpötila</span>${w.temp.toFixed(1)} °C</div>`);
+      if (w.rh !== null) lines.push(`<div class="wrow"><span class="wlabel">Kosteus</span>${w.rh.toFixed(0)} %</div>`);
+      if (w.precip !== null) lines.push(`<div class="wrow"><span class="wlabel">Sade</span>${w.precip.toFixed(1)} mm/h</div>`);
+      if (w.cloudDesc) lines.push(`<div class="wrow"><span class="wlabel">Sää</span>${w.cloudDesc}</div>`);
+      cell.innerHTML = lines.join('') || 'Ei tietoa';
+      tdWeather.appendChild(cell);
+    } else if (item.weatherStatus === 'hakee') {
+      const span = document.createElement('span');
+      span.className = 'weather-muted';
+      span.textContent = 'Haetaan…';
+      tdWeather.appendChild(span);
+    } else if (item.weatherStatus === 'virhe') {
+      const wrap = document.createElement('div');
+      const span = document.createElement('span');
+      span.className = 'weather-muted';
+      span.textContent = item.weatherError || 'Virhe';
+      wrap.appendChild(span);
+      const retryWeatherBtn = document.createElement('button');
+      retryWeatherBtn.className = 'small ghost';
+      retryWeatherBtn.style.marginTop = '4px';
+      retryWeatherBtn.style.display = 'block';
+      retryWeatherBtn.textContent = 'Yritä uudelleen';
+      retryWeatherBtn.addEventListener('click', () => fetchWeatherForItem(item));
+      wrap.appendChild(retryWeatherBtn);
+      tdWeather.appendChild(wrap);
+    } else {
+      const fetchOneBtn = document.createElement('button');
+      fetchOneBtn.className = 'small ghost';
+      fetchOneBtn.textContent = 'Hae sää';
+      fetchOneBtn.addEventListener('click', () => fetchWeatherForItem(item));
+      tdWeather.appendChild(fetchOneBtn);
+    }
+
+    const tdStatus = document.createElement('td');
+    const badge = document.createElement('span');
+    if (item.status === 'odottaa') { badge.className = 'badge wait'; badge.innerHTML = '<span class="dot"></span>Odottaa'; }
+    else if (item.status === 'kasittelyssa') { badge.className = 'badge wait'; badge.innerHTML = '<span class="dot"></span>Käsitellään'; }
+    else if (item.status === 'valmis') { badge.className = 'badge ok'; badge.innerHTML = '<span class="dot"></span>Valmis'; }
+    else { badge.className = 'badge err'; badge.innerHTML = '<span class="dot"></span>' + (item.error || 'Virhe'); }
+    tdStatus.appendChild(badge);
+
+    const tdActions = document.createElement('td');
+    const actionsWrap = document.createElement('div');
+    actionsWrap.className = 'row-actions';
+    if (item.status === 'virhe') {
+      const retryBtn = document.createElement('button');
+      retryBtn.className = 'small';
+      retryBtn.textContent = 'Yritä uudelleen';
+      retryBtn.addEventListener('click', () => {
+        item.status = 'odottaa';
+        item._started = false;
+        item._queued = false;
+        render();
+        refillQueue();
+      });
+      actionsWrap.appendChild(retryBtn);
+    }
+    const delBtn = document.createElement('button');
+    delBtn.className = 'small ghost';
+    delBtn.textContent = 'Poista';
+    delBtn.addEventListener('click', () => {
+      items = items.filter(it => it.id !== item.id);
+      render();
+    });
+    actionsWrap.appendChild(delBtn);
+    tdActions.appendChild(actionsWrap);
+
+    tr.appendChild(tdThumb);
+    tr.appendChild(tdName);
+    tr.appendChild(tdValue);
+    tr.appendChild(tdUnit);
+    tr.appendChild(tdTime);
+    tr.appendChild(tdWeather);
+    tr.appendChild(tdStatus);
+    tr.appendChild(tdActions);
+    resultsBody.appendChild(tr);
+  });
+}
+
+function exportToExcel() {
+  const rows = items
+    .filter(it => it.value !== '' && it.value !== null)
+    .map(it => {
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = it.captureDate
+        ? `${it.captureDate.y}-${pad(it.captureDate.mo)}-${pad(it.captureDate.d)} ${pad(it.captureDate.h)}:${pad(it.captureDate.mi)}`
+        : '';
+      const w = it.weather || {};
+      return {
+        'Tiedosto': it.file.name,
+        'Lukema': isNaN(parseFloat(it.value)) ? it.value : parseFloat(it.value),
+        'Yksikkö': it.unit || '',
+        'Kuvausaika': timeStr,
+        'Lämpötila (°C)': w.temp !== null && w.temp !== undefined ? w.temp : '',
+        'Suhteellinen kosteus (%)': w.rh !== null && w.rh !== undefined ? w.rh : '',
+        'Sademäärä (mm/h)': w.precip !== null && w.precip !== undefined ? w.precip : '',
+        'Sää (pilvisyyden perusteella)': w.cloudDesc || '',
+        'Tila': it.status === 'valmis' ? 'Valmis' : (it.status === 'virhe' ? 'Tarkista' : it.status)
+      };
+    });
+
+  if (rows.length === 0) return;
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  worksheet['!cols'] = [{ wch: 28 }, { wch: 12 }, { wch: 10 }, { wch: 17 }, { wch: 14 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 12 }];
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Mittaustulokset');
+
+  const now = new Date();
+  const stamp = now.toISOString().slice(0,10);
+  XLSX.writeFile(workbook, `mittaustulokset_${stamp}.xlsx`);
+}
+
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(err => {
+      console.warn('Service workerin rekisterointi epaonnistui:', err);
+    });
+  });
+}
+
+</script>
+</body>
+</html>
